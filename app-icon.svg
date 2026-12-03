@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#15442c"/>
+  <path d="M106 149h300v194H106z" fill="#f6faf7" rx="22"/>
+  <path d="M143 183h226v126H143z" fill="#d9f1e0"/>
+  <path d="M180 374h152m-76-31v31" fill="none" stroke="#f6faf7" stroke-width="22" stroke-linecap="round"/>
+  <text x="256" y="267" text-anchor="middle" font-family="Arial,sans-serif" font-size="75" font-weight="800" fill="#15442c">CB</text>
+</svg>

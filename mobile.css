@@ -1,0 +1,85 @@
+/* Phone-first layout for the installable Android companion. */
+:root{--mobile-nav-offset:106px}
+
+.app-shell{min-height:100vh;min-height:100dvh;flex-direction:column}
+.sidebar{
+  position:sticky;top:0;z-index:5;width:100%;height:auto;flex:none;
+  display:block;padding:8px 12px 6px;background:#fff;
+  border-right:0;border-bottom:1px solid var(--line);box-shadow:0 2px 9px rgba(20,60,38,.08)
+}
+.brand{padding:0 4px 6px}
+.brand-mark{width:34px;height:34px;font-size:14px;border-radius:10px}
+.brand-copy strong{font-size:14px}
+.brand-copy small{font-size:8px}
+.main-nav{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.main-nav::-webkit-scrollbar{display:none}
+.nav-link{min-height:42px;padding:7px 12px;font-size:12px}
+.nav-link span{width:22px;height:22px;font-size:12px}
+.main-content{padding:14px 12px calc(30px + env(safe-area-inset-bottom));width:100%}
+/* The brand and navigation sit in the sticky sidebar, so reserve status-bar space here. */
+body.android-app .sidebar{padding-top:max(39px,calc(env(safe-area-inset-top, 0px) + 15px))}
+.topbar{align-items:center;gap:8px;margin-bottom:16px;padding-bottom:12px}
+.topbar-title{flex:1 1 100%}
+.top-actions{width:100%;justify-content:space-between}
+.today-label{font-size:10px}
+.top-actions .btn{min-height:46px}
+.welcome-row{margin-bottom:12px}
+.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.stat-card{min-height:100px;padding:12px}
+.stat-card strong{font-size:19px;overflow-wrap:anywhere}
+.orders-sticky-panel{top:var(--mobile-nav-offset);margin:0 -4px 12px;padding:10px 4px 9px}
+.orders-sticky-panel .toolbar{gap:7px}
+.toolbar-selects{gap:7px}
+.toolbar-selects select{font-size:12px;padding:9px 7px}
+.order-grid{grid-template-columns:1fr;gap:10px}
+.order-card{padding:14px}
+.card-actions{gap:6px}
+.card-action{min-height:46px;font-size:12px}
+.table-wrap{border-radius:10px}
+.modal-backdrop{
+  align-items:flex-start;justify-content:center;overflow-y:auto;
+  padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)
+}
+.modal{
+  width:100%;max-height:calc(100vh - 16px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  padding:14px;border-radius:14px
+}
+.modal-header{align-items:center;gap:8px;margin-bottom:10px;padding-bottom:10px}
+.icon-button{width:48px;height:48px;min-width:48px;font-size:22px;touch-action:manipulation}
+.modal > form{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-gutter:stable}
+.form-section{padding:13px 0 5px}
+.form-grid.two{grid-template-columns:1fr}
+.item-row{grid-template-columns:minmax(0,1fr) 72px 44px}
+.item-row .item-name-wrap,.item-row .item-details-wrap,.item-row .item-custom-wrap{grid-column:1/-1}
+.item-row .item-qty-wrap{grid-column:1/3}
+.item-row .remove-row{grid-column:3;grid-row:2;width:44px;height:44px}
+.payment-row{grid-template-columns:1fr 1fr}
+.payment-row .pay-method-wrap{grid-column:1/-1}
+.payment-row .pay-date-wrap{grid-column:1/2}
+.payment-row .remove-row{grid-column:2/3;width:44px;height:44px}
+.modal-footer{
+  position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;
+  gap:7px;margin:10px -14px -14px;padding:10px 14px max(12px,env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.98);box-shadow:0 -5px 14px rgba(20,60,38,.08)
+}
+.modal-footer .btn{width:100%;min-height:48px;padding:9px 8px;font-size:12px}
+.modal-footer #saveOrderBtn,.modal-footer button[type="submit"]{grid-column:1/-1;grid-row:1}
+.modal-footer [data-close]{grid-column:1;grid-row:2}
+.modal-footer #saveDraftBtn{grid-column:2;grid-row:2}
+.install-app-btn{padding-left:10px;padding-right:10px}
+.toast{bottom:max(16px,env(safe-area-inset-bottom))}
+
+@media (min-width:560px){
+  .main-content{max-width:760px;margin:0 auto;padding-left:20px;padding-right:20px}
+  .stats-grid{gap:12px}
+  .form-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .item-row{grid-template-columns:minmax(0,2fr) .7fr minmax(0,1.3fr) 44px}
+  .item-row .item-name-wrap,.item-row .item-details-wrap{grid-column:auto}
+  .item-row .item-qty-wrap{grid-column:auto}
+  .item-row .remove-row{grid-column:auto;grid-row:auto}
+  .payment-row{grid-template-columns:1fr 1fr}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
