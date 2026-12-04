@@ -1,4 +1,4 @@
-const CACHE_NAME = 'computer-boss-mobile-v1';
+const CACHE_NAME = 'computer-boss-mobile-v2';
 const APP_SHELL = [
   './mobile.html',
   './style.css',
@@ -40,6 +40,19 @@ self.addEventListener('fetch', function (event) {
       return response;
     }).catch(function () {
       return caches.match('./mobile.html');
+    }));
+    return;
+  }
+
+  // Always refresh JavaScript when online so phones do not keep running an
+  // outdated cached app after an update. Fall back to the cached file offline.
+  if (requestUrl.pathname.endsWith('/script.js')) {
+    event.respondWith(fetch(event.request).then(function (response) {
+      const copy = response.clone();
+      caches.open(CACHE_NAME).then(function (cache) { cache.put(event.request, copy); });
+      return response;
+    }).catch(function () {
+      return caches.match(event.request);
     }));
     return;
   }
