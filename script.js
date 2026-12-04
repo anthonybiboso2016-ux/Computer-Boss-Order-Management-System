@@ -28,6 +28,11 @@ const PAYMENT_METHODS = [
   'Cash', 'GCash', 'BPI', 'BDO', 'Credit Card', 'QRPH', 'Homecredit',
   'Skyro', 'Salmon', 'BDO CC Installment', 'JNT COD', 'Cheque',
 ];
+const STRAIGHT_PAYMENT_METHODS = [
+  'Cash', 'Gcash **472', 'Gcash **776', 'BDO **2335', 'BPI **691', 'MariBank **1296',
+  'Credit Card (BDO **2335)', 'QRPH (BDO **2335)', 'Cheque (Denven Enterprise)',
+];
+const FINANCING_PAYMENT_METHODS = ['Homecredit', 'Skyro', 'Salmon', 'BDO CC Installment', 'JNT Settlement'];
 
 const DELIVERY_RIDERS = ['Albert', 'Kokong', 'Angkul Junjun', 'Angkul Dennis', 'Idol', 'Others'];
 const SHIPPING_COURIERS = ['JNT', 'LBC', 'Shopee', 'Others'];
@@ -51,6 +56,84 @@ function escapeHTML(value) {
 function todayISO() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function formatDateDisplay(dateString) {
+  if (!dateString) return '';
+  const value = String(dateString).slice(0, 10);
+  const parts = value.split('-');
+  if (parts.length !== 3 || parts[0].length !== 4) return String(dateString);
+  return parts[1] + '/' + parts[2] + '/' + parts[0];
+}
+
+function isFinancingPaymentMethod(method) {
+  return FINANCING_PAYMENT_METHODS.indexOf(method) !== -1 || method === 'BDO Installment' || method === 'JNT COD';
+}
+
+function isCollectedPaymentStatus(status) {
+  return status === 'Confirmed' || status === 'Credited';
+}
+
+function supportsCreditedAction(payment) {
+  if (isFinancingPaymentMethod(payment.method)) return true;
+  const method = getPaymentRuleMethod(payment.method);
+  return method === 'Credit Card' || method === 'QRPH' || method === 'Cheque';
+}
+
+function paymentStatusClass(status) {
+  if (status === 'Credited') return 'credited';
+  if (status === 'Confirmed') return 'confirmed';
+  return '';
+}
+
+function getFinancingMethodKey(method) {
+  if (method === 'BDO Installment' || method === 'BDO CC Installment') return 'BDO CC Installment';
+  if (method === 'JNT COD') return 'JNT Settlement';
+  return method;
+}
+
+function getPaymentRuleMethod(method) {
+  const value = String(method || '');
+  if (value.indexOf('Credit Card') === 0) return 'Credit Card';
+  if (value.indexOf('QRPH') === 0) return 'QRPH';
+  if (value.indexOf('Cheque') === 0) return 'Cheque';
+  return value;
+}
+
+function getNetPaymentAmount(payment) {
+  const amount = Number(payment.amount || 0);
+  switch (getPaymentRuleMethod(getFinancingMethodKey(payment.method))) {
+    case 'BDO CC Installment': return amount * 0.95;
+    case 'JNT Settlement': return amount * 0.98;
+    case 'Credit Card': return amount * 0.955;
+    case 'QRPH': return amount * 0.96;
+    case 'Cheque': return amount * 0.99;
+    default: return amount;
+  }
+}
+
+function addDaysToISODate(dateString, days, businessDays) {
+  if (!dateString) return '';
+  const date = new Date(dateString + 'T00:00:00');
+  if (Number.isNaN(date.getTime())) return '';
+  let remaining = days;
+  while (remaining > 0) {
+    date.setDate(date.getDate() + 1);
+    if (!businessDays || (date.getDay() !== 0 && date.getDay() !== 6)) remaining -= 1;
+  }
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+function getExpectedCreditDate(payment) {
+  const method = getPaymentRuleMethod(getFinancingMethodKey(payment.method));
+  if (method === 'Skyro') return addDaysToISODate(payment.dateSettled, 0, false);
+  if (method === 'Salmon') return addDaysToISODate(payment.dateSettled, 1, true);
+  if (method === 'BDO CC Installment') return addDaysToISODate(payment.dateSettled, 4, true);
+  if (method === 'Homecredit' || method === 'JNT Settlement') return addDaysToISODate(payment.dateSettled, 1, false);
+  if (method === 'Credit Card' || method === 'QRPH') return addDaysToISODate(payment.dateSettled, 4, true);
+  if (method === 'Cheque') return addDaysToISODate(payment.dateSettled, 3, true);
+  if (STRAIGHT_PAYMENT_METHODS.indexOf(method) !== -1) return addDaysToISODate(payment.dateSettled, 0, false);
+  return '';
 }
 
 function getAndroidLocalNotifications() {
@@ -159,7 +242,7 @@ function setConnected(isConnected, message) {
 
 function confirmedPaymentsTotal(orderId) {
   return state.payments
-    .filter((p) => String(p.orderId) === String(orderId) && p.status === 'Confirmed')
+    .filter((p) => String(p.orderId) === String(orderId) && isCollectedPaymentStatus(p.status))
     .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 }
 
@@ -229,7 +312,7 @@ function renderDashboardStats() {
     (o) => ['Draft', 'Cancelled', 'Completed'].indexOf(o.status) === -1
   );
   const collected = state.payments
-    .filter((p) => p.status === 'Confirmed')
+    .filter((p) => isCollectedPaymentStatus(p.status))
     .reduce((sum, p) => sum + Number(p.amount || 0), 0);
   const outstanding = state.orders
     .filter((o) => o.status !== 'Cancelled')
@@ -503,7 +586,7 @@ async function editOrder(orderId) {
   $('downpayment').value = order.downpayment || 0;
   $('downpayment').disabled = true;
   const initialPayment = state.payments.find(function (payment) {
-    return String(payment.orderId) === String(order.id) && payment.status === 'Confirmed' && Number(payment.amount) === Number(order.downpayment);
+    return String(payment.orderId) === String(order.id) && isCollectedPaymentStatus(payment.status) && Number(payment.amount) === Number(order.downpayment);
   });
   const downpaymentMethod = $('downpaymentMethod');
   const savedMethod = initialPayment && initialPayment.method;
@@ -580,13 +663,21 @@ function renderPaymentHistory(orderId) {
     .map(function (payment) {
       return '<div class="history-row">' +
         '<div><strong>' + escapeHTML(payment.method || 'Payment') + '</strong><br>' +
-        '<span>' + escapeHTML(payment.dateSettled || 'Not settled') + ' · ' + escapeHTML(payment.status || 'Pending') + '</span></div>' +
+          '<span>' + escapeHTML(formatDateDisplay(payment.dateSettled) || 'Not settled') + ' · ' + escapeHTML(payment.status || 'Pending') + '</span></div>' +
         '<strong>' + money(payment.amount) + '</strong>' +
         '</div>';
     }).join('');
 }
 
-function openPayment(orderId) {
+function openPaymentTypeChooser(orderId) {
+  const order = state.orders.find(function (item) { return String(item.id) === String(orderId); });
+  if (!order) return;
+  $('paymentTypeModal').dataset.orderId = order.id;
+  $('paymentTypeCustomer').textContent = order.name || 'Customer';
+  openModal('paymentTypeModal');
+}
+
+function openPayment(orderId, paymentType) {
   const order = state.orders.find(function (item) { return String(item.id) === String(orderId); });
   if (!order) return;
 
@@ -595,21 +686,33 @@ function openPayment(orderId) {
   renderPaymentSummary(order);
   renderPaymentHistory(order.id);
   $('paymentRows').innerHTML = '';
-  addPaymentRow();
+  $('paymentModal').dataset.paymentType = paymentType;
+  addPaymentRow(paymentType);
   openModal('paymentModal');
 }
 
-function addPaymentRow() {
+function addPaymentRow(paymentType) {
+  paymentType = paymentType || $('paymentModal').dataset.paymentType || 'straight';
   const row = document.createElement('div');
   row.className = 'payment-row';
-  let methodOptions = '';
-  PAYMENT_METHODS.forEach(function (m) { methodOptions += '<option value="' + escapeHTML(m) + '">' + escapeHTML(m) + '</option>'; });
+  const methods = paymentType === 'financing' ? FINANCING_PAYMENT_METHODS : STRAIGHT_PAYMENT_METHODS;
+  const methodLabel = paymentType === 'financing' ? 'Financing Provider' : 'Crediting Account';
+  const firstMethod = methods[0] || '';
+  const customMethodOptions = methods.map(function (method) {
+    return '<button type="button" class="pay-method-option" data-pay-method-option="' + escapeHTML(method) + '">' + escapeHTML(method) + '</button>';
+  }).join('');
 
   row.innerHTML =
-    '<label class="pay-method-wrap">Payment Method<select class="pay-method">' + methodOptions + '</select></label>' +
+    '<label class="pay-method-wrap">' + methodLabel +
+      '<span class="pay-method-control">' +
+        '<button type="button" class="pay-method-trigger" data-pay-method-trigger aria-haspopup="listbox" aria-expanded="false">' + escapeHTML(firstMethod) + '</button>' +
+        '<span class="pay-method-menu" role="listbox" hidden>' + customMethodOptions + '</span>' +
+        '<input type="hidden" class="pay-method" value="' + escapeHTML(firstMethod) + '">' +
+      '</span>' +
+    '</label>' +
     '<label class="pay-amount-wrap">Amount<input class="pay-amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>' +
     '<label class="pay-status-wrap">Status<select class="pay-status"><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option></select></label>' +
-    '<label class="pay-date-wrap">Date Settled<input class="pay-date" type="date" value=""></label>' +
+    '<label class="pay-date-wrap">' + (paymentType === 'financing' ? 'Date Process' : 'Date Settled') + '<input class="pay-date" type="date" value=""></label>' +
     '<button class="remove-row" type="button" aria-label="Remove payment">×</button>';
 
   const statusSelect = row.querySelector('.pay-status');
@@ -625,6 +728,29 @@ function addPaymentRow() {
   });
 
   $('paymentRows').appendChild(row);
+}
+
+function addPaymentRowPreservingValues() {
+  const existingValues = Array.prototype.slice.call($('paymentRows').querySelectorAll('.payment-row')).map(function (row) {
+    return {
+      method: row.querySelector('.pay-method').value,
+      amount: row.querySelector('.pay-amount').value,
+      status: row.querySelector('.pay-status').value,
+      date: row.querySelector('.pay-date').value
+    };
+  });
+
+  addPaymentRow();
+
+  Array.prototype.slice.call($('paymentRows').querySelectorAll('.payment-row')).forEach(function (row, index) {
+    const saved = existingValues[index];
+    if (!saved) return;
+    row.querySelector('.pay-method').value = saved.method;
+    row.querySelector('.pay-method-trigger').textContent = saved.method;
+    row.querySelector('.pay-amount').value = saved.amount;
+    row.querySelector('.pay-status').value = saved.status;
+    row.querySelector('.pay-date').value = saved.date;
+  });
 }
 
 async function savePayments(event) {
@@ -667,31 +793,57 @@ async function savePayments(event) {
 
 function renderPaymentRecords() {
   const records = state.payments.slice().sort(function (a, b) { return String(b.createdAt || b.dateSettled || '').localeCompare(String(a.createdAt || a.dateSettled || '')); });
+  const straightRecords = records.filter(function (payment) { return !isFinancingPaymentMethod(payment.method); });
+  const financingRecords = records.filter(function (payment) { return isFinancingPaymentMethod(payment.method); });
 
-  $('paymentsTable').innerHTML = records.map(function (payment) {
+  const renderRows = function (paymentRecords, financing) { return paymentRecords.map(function (payment) {
     const order = state.orders.find(function (o) { return String(o.id) === String(payment.orderId); });
     
-    // NEW: Generate the confirm/revert buttons
-    let actionHtml = '';
-    if (payment.status === 'Pending') {
-      actionHtml = '<button class="btn-action confirm" data-confirm-payment="' + payment.id + '">Confirm</button>';
-    } else {
-      actionHtml = '<button class="btn-action revert" data-revert-payment="' + payment.id + '">Revert</button>';
+    const canMarkCredited = supportsCreditedAction(payment);
+    const statusOptions = ['Pending', 'Confirmed', 'Credited'].map(function (status) {
+      const disabled = status === 'Credited' && (!canMarkCredited || payment.status === 'Pending') ? ' disabled' : '';
+      const selected = status === payment.status ? ' selected' : '';
+      return '<option value="' + status + '"' + selected + disabled + '>' + (status === 'Confirmed' ? 'Confirm' : status) + '</option>';
+    }).join('');
+    const statusSelectHtml = '<select class="payment-status-select ' + paymentStatusClass(payment.status) + '" data-payment-status="' + payment.id + '" aria-label="Payment status">' + statusOptions + '</select>';
+
+    if (paymentRecords) {
+      return '<tr>' +
+        '<td>' + escapeHTML(order ? order.name : 'Archived order') + '</td>' +
+        '<td>' + escapeHTML(payment.method || '—') + '</td>' +
+        '<td><strong>' + money(payment.amount) + '</strong></td>' +
+        '<td><strong>' + money(getNetPaymentAmount(payment)) + '</strong></td>' +
+        '<td>' + statusSelectHtml + '</td>' +
+        '<td>' + escapeHTML(formatDateDisplay(payment.dateSettled) || '—') + '</td>' +
+        '<td>' + escapeHTML(formatDateDisplay(getExpectedCreditDate(payment)) || '—') + '</td>' +
+      '</tr>';
     }
+
+    const extraCells = financing
+      ? '<td><strong>' + money(getNetPaymentAmount(payment)) + '</strong></td>' +
+        '<td><span class="payment-pill ' + paymentStatusClass(payment.status) + '">' + escapeHTML(payment.status || 'Pending') + '</span></td>' +
+        '<td>' + escapeHTML(formatDateDisplay(payment.dateSettled) || '—') + '</td>' +
+        '<td>' + escapeHTML(formatDateDisplay(getExpectedCreditDate(payment)) || '—') + '</td>'
+      : '<td><span class="payment-pill ' + (payment.status === 'Confirmed' ? 'confirmed' : '') + '">' + escapeHTML(payment.status || 'Pending') + '</span></td>' +
+        '<td>' + escapeHTML(payment.dateSettled || '—') + '</td>';
 
     return '<tr>' +
       '<td>' + escapeHTML(order ? order.name : 'Archived order') + '</td>' +
       '<td>' + escapeHTML(payment.method || '—') + '</td>' +
       '<td><strong>' + money(payment.amount) + '</strong></td>' +
-      '<td><span class="payment-pill ' + (payment.status === 'Confirmed' ? 'confirmed' : '') + '">' + escapeHTML(payment.status || 'Pending') + '</span></td>' +
-      '<td>' + escapeHTML(payment.dateSettled || '—') + '</td>' +
+      '<td><span class="payment-pill ' + paymentStatusClass(payment.status) + '">' + escapeHTML(payment.status || 'Pending') + '</span></td>' +
+      '<td>' + escapeHTML(formatDateDisplay(payment.dateSettled) || '—') + '</td>' +
       '<td>' + actionHtml + '</td>' +
     '</tr>';
-  }).join('');
+  }).join(''); };
 
-  $('paymentsEmpty').classList.toggle('hidden', records.length > 0);
+  $('straightPaymentsTable').innerHTML = renderRows(straightRecords, false);
+  $('financingPaymentsTable').innerHTML = renderRows(financingRecords, true);
+  $('paymentsEmpty').classList.add('hidden');
+  $('straightPaymentsEmpty').classList.toggle('hidden', straightRecords.length > 0);
+  $('financingPaymentsEmpty').classList.toggle('hidden', financingRecords.length > 0);
 
-  const confirmed = records.filter(function (p) { return p.status === 'Confirmed'; }).reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
+  const confirmed = records.filter(function (p) { return isCollectedPaymentStatus(p.status); }).reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
   const pending = records.filter(function (p) { return p.status === 'Pending'; }).reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
   const outstanding = state.orders.filter(function (o) { return o.status !== 'Cancelled'; }).reduce(function (sum, o) { return sum + getOrderBalance(o); }, 0);
 
@@ -704,10 +856,17 @@ function renderPaymentRecords() {
 async function updatePaymentStatus(paymentId, newStatus) {
   try {
     const updates = { status: newStatus };
-    if (newStatus === 'Confirmed') {
-      updates.dateSettled = todayISO();
-    } else {
-      updates.dateSettled = '';
+    const payment = state.payments.find(function (item) { return String(item.id) === String(paymentId); });
+    if (newStatus === 'Credited' && (!payment || !supportsCreditedAction(payment) || payment.status !== 'Confirmed')) {
+      toast('Confirm the payment before marking it as Credited.');
+      return;
+    }
+    if (!payment || !isFinancingPaymentMethod(payment.method)) {
+      if (newStatus === 'Confirmed') {
+        updates.dateSettled = todayISO();
+      } else if (newStatus === 'Pending') {
+        updates.dateSettled = '';
+      }
     }
 
     const { error } = await state.supabase.from('payments').update(updates).eq('id', paymentId);
@@ -870,14 +1029,17 @@ function bindEvents() {
 
   $('orderForm').addEventListener('submit', function (event) { event.preventDefault(); saveOrder('Ongoing'); });
   $('saveDraftBtn').addEventListener('click', function () { saveOrder('Draft'); });
-  $('paymentForm').addEventListener('submit', savePayments);
-  $('addPaymentRowBtn').addEventListener('click', addPaymentRow);
+  $('paymentForm').addEventListener('pointerdown', function (event) {
+    if (event.target.matches('input, select, textarea')) event.stopPropagation();
+  });
+  $('paymentForm').addEventListener('click', function (event) {
+    if (event.target.matches('input, select, textarea')) event.stopPropagation();
+  });
 
   $('orderSearch').addEventListener('input', renderOrders);
   $('orderStatusFilter').addEventListener('change', renderOrders);
   $('orderSellerFilter').addEventListener('change', renderOrders);
 
-  document.querySelectorAll('[data-close]').forEach(function (button) { button.addEventListener('click', function () { closeModal(button.dataset.close); }); });
   document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) { backdrop.addEventListener('click', function (event) { if (event.target === backdrop) closeModal(backdrop.id); }); });
 
   document.addEventListener('keydown', function (event) {
@@ -887,18 +1049,86 @@ function bindEvents() {
     }
   });
 
+  document.addEventListener('submit', function (event) {
+    if (event.target.id === 'paymentForm') savePayments(event);
+  });
+
+  document.addEventListener('change', function (event) {
+    const statusSelect = event.target.closest('[data-payment-status]');
+    if (!statusSelect) return;
+    updatePaymentStatus(statusSelect.dataset.paymentStatus, statusSelect.value);
+  });
+
   document.addEventListener('click', function (event) {
+    const savePaymentsButton = event.target.closest('#savePaymentsBtn');
+    const addPaymentButton = event.target.closest('#addPaymentRowBtn');
+    const methodTrigger = event.target.closest('[data-pay-method-trigger]');
+    const methodOption = event.target.closest('[data-pay-method-option]');
+    const closeButton = event.target.closest('[data-close]');
     const payButton = event.target.closest('[data-pay]');
     const editButton = event.target.closest('[data-edit]');
     const deleteButton = event.target.closest('[data-delete]');
     const confirmBtn = event.target.closest('[data-confirm-payment]');
     const revertBtn = event.target.closest('[data-revert-payment]');
+    const creditedBtn = event.target.closest('[data-credited-payment]');
+    const revertCreditedBtn = event.target.closest('[data-revert-credited-payment]');
 
-    if (payButton) openPayment(payButton.dataset.pay);
+    const paymentTypeButton = event.target.closest('[data-payment-type]');
+    if (savePaymentsButton) {
+      event.preventDefault();
+      savePayments(event);
+      return;
+    }
+    if (addPaymentButton) {
+      event.preventDefault();
+      addPaymentRowPreservingValues();
+      return;
+    }
+    document.querySelectorAll('.pay-method-menu:not([hidden])').forEach(function (menu) {
+      if (!event.target.closest('.pay-method-control')) {
+        menu.hidden = true;
+        const trigger = menu.parentElement.querySelector('.pay-method-trigger');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      }
+    });
+    if (closeButton) {
+      closeModal(closeButton.dataset.close);
+      return;
+    }
+    if (methodTrigger) {
+      const menu = methodTrigger.parentElement.querySelector('.pay-method-menu');
+      const isOpen = !menu.hidden;
+      document.querySelectorAll('.pay-method-menu:not([hidden])').forEach(function (openMenu) {
+        openMenu.hidden = true;
+        const openTrigger = openMenu.parentElement.querySelector('.pay-method-trigger');
+        if (openTrigger) openTrigger.setAttribute('aria-expanded', 'false');
+      });
+      menu.hidden = isOpen;
+      methodTrigger.setAttribute('aria-expanded', String(!isOpen));
+      return;
+    }
+    if (methodOption) {
+      const control = methodOption.closest('.pay-method-control');
+      const trigger = control.querySelector('.pay-method-trigger');
+      const input = control.querySelector('.pay-method');
+      input.value = methodOption.dataset.payMethodOption;
+      trigger.textContent = methodOption.dataset.payMethodOption;
+      control.querySelector('.pay-method-menu').hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (payButton) openPaymentTypeChooser(payButton.dataset.pay);
+    if (paymentTypeButton) {
+      const orderId = $('paymentTypeModal').dataset.orderId;
+      closeModal('paymentTypeModal');
+      openPayment(orderId, paymentTypeButton.dataset.paymentType);
+    }
     if (editButton) editOrder(editButton.dataset.edit);
     if (deleteButton) deleteOrder(deleteButton.dataset.delete);
     if (confirmBtn) updatePaymentStatus(confirmBtn.dataset.confirmPayment, 'Confirmed');
     if (revertBtn) updatePaymentStatus(revertBtn.dataset.revertPayment, 'Pending');
+    if (creditedBtn) updatePaymentStatus(creditedBtn.dataset.creditedPayment, 'Credited');
+    if (revertCreditedBtn) updatePaymentStatus(revertCreditedBtn.dataset.revertCreditedPayment, 'Confirmed');
   });
 }
 
