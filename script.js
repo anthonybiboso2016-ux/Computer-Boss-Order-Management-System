@@ -1138,7 +1138,12 @@ function bindEvents() {
   $('province').addEventListener('change', function () { $('city').value = ''; $('barangay').value = ''; $('barangay').disabled = true; loadCities(); });
   $('city').addEventListener('change', function () { $('barangay').value = ''; loadBarangays(); });
 
-  $('orderForm').addEventListener('submit', function (event) { event.preventDefault(); saveOrder('Ongoing'); });
+  $('orderForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    // New orders start as Ongoing, but edits must keep the status selected in the form.
+    const isEditing = Boolean($('editOrderId').value);
+    saveOrder(isEditing ? undefined : 'Ongoing');
+  });
   $('saveDraftBtn').addEventListener('click', function () { saveOrder('Draft'); });
   $('paymentForm').addEventListener('pointerdown', function (event) {
     if (event.target.matches('input, select, textarea')) event.stopPropagation();
