@@ -939,12 +939,13 @@ async function updatePaymentStatus(paymentId, newStatus) {
       toast('Confirm the payment before marking it as Credited.');
       return;
     }
-    if (!payment || !isFinancingPaymentMethod(payment.method)) {
-      if (newStatus === 'Confirmed') {
-        updates.dateSettled = todayISO();
-      } else if (newStatus === 'Pending') {
-        updates.dateSettled = '';
-      }
+    // Confirming a payment starts its processing date. Instant straight
+    // payments may go directly from Pending to Credited, so assign the same
+    // processing date in that case. Credited after Confirmed keeps its date.
+    if (newStatus === 'Confirmed' || (newStatus === 'Credited' && instantStraight && !payment.dateSettled)) {
+      updates.dateSettled = todayISO();
+    } else if (newStatus === 'Pending') {
+      updates.dateSettled = '';
     }
 
     const { error } = await state.supabase.from('payments').update(updates).eq('id', paymentId);
