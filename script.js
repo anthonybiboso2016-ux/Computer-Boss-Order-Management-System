@@ -38,6 +38,9 @@ const STRAIGHT_PAYMENT_METHODS = [
   'Cash', 'Gcash **472', 'Gcash **776', 'BDO **2335', 'BPI **691', 'MariBank **1296',
   'Credit Card (BDO **2335)', 'QRPH (BDO **2335)', 'Cheque (Denven Enterprise)',
 ];
+const INSTANT_STRAIGHT_PAYMENT_METHODS = [
+  'Cash', 'Gcash **472', 'Gcash **776', 'BDO **2335', 'BPI **691', 'MariBank **1296',
+];
 const FINANCING_PAYMENT_METHODS = ['Homecredit', 'Skyro', 'Salmon', 'BDO CC Installment', 'JNT Settlement'];
 
 const DELIVERY_RIDERS = ['Albert', 'Kokong', 'Angkul Junjun', 'Angkul Dennis', 'Idol', 'Others'];
@@ -80,8 +83,13 @@ function isCollectedPaymentStatus(status) {
   return status === 'Confirmed' || status === 'Credited';
 }
 
+function isInstantStraightPaymentMethod(method) {
+  return INSTANT_STRAIGHT_PAYMENT_METHODS.indexOf(method) !== -1;
+}
+
 function supportsCreditedAction(payment) {
   if (isFinancingPaymentMethod(payment.method)) return true;
+  if (isInstantStraightPaymentMethod(payment.method)) return true;
   const method = getPaymentRuleMethod(payment.method);
   return method === 'Credit Card' || method === 'QRPH' || method === 'Cheque';
 }
@@ -806,8 +814,10 @@ function renderPaymentRecords() {
     const order = state.orders.find(function (o) { return String(o.id) === String(payment.orderId); });
     
     const canMarkCredited = supportsCreditedAction(payment);
-    const statusOptions = ['Pending', 'Confirmed', 'Credited'].map(function (status) {
-      const disabled = status === 'Credited' && (!canMarkCredited || payment.status === 'Pending') ? ' disabled' : '';
+    const instantStraight = isInstantStraightPaymentMethod(payment.method);
+    const availableStatuses = instantStraight ? ['Pending', 'Credited'] : ['Pending', 'Confirmed', 'Credited'];
+    const statusOptions = availableStatuses.map(function (status) {
+      const disabled = status === 'Credited' && (!canMarkCredited || (!instantStraight && payment.status === 'Pending')) ? ' disabled' : '';
       const selected = status === payment.status ? ' selected' : '';
       return '<option value="' + status + '"' + selected + disabled + '>' + (status === 'Confirmed' ? 'Confirm' : status) + '</option>';
     }).join('');
@@ -863,7 +873,8 @@ async function updatePaymentStatus(paymentId, newStatus) {
   try {
     const updates = { status: newStatus };
     const payment = state.payments.find(function (item) { return String(item.id) === String(paymentId); });
-    if (newStatus === 'Credited' && (!payment || !supportsCreditedAction(payment) || payment.status !== 'Confirmed')) {
+    const instantStraight = payment && isInstantStraightPaymentMethod(payment.method);
+    if (newStatus === 'Credited' && (!payment || !supportsCreditedAction(payment) || (!instantStraight && payment.status !== 'Confirmed'))) {
       toast('Confirm the payment before marking it as Credited.');
       return;
     }
