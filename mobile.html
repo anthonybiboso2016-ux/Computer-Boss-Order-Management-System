@@ -159,6 +159,8 @@
           </div>
         </div>
 
+        <div class="payment-record-heading"><div><h3>Straight Payments</h3><p>Settled instantly through a crediting account.</p></div></div>
+        <hr class="payment-record-divider">
         <div class="table-wrap">
           <table>
             <thead>
@@ -166,19 +168,27 @@
                 <th>Customer</th>
                 <th>Method</th>
                 <th>Amount</th>
+                <th>Net Amount</th>
                 <th>Status</th>
-                <th>Date Settled</th>
-                <th>Action</th> <!-- NEW ACTION COLUMN -->
+                <th>Date Process</th>
+                <th>EDC</th>
               </tr>
             </thead>
-            <tbody id="paymentsTable"></tbody>
+            <tbody id="straightPaymentsTable"></tbody>
           </table>
         </div>
+        <div class="empty-state hidden" id="straightPaymentsEmpty"><h3>No straight payments</h3><p>Instant payments will appear here.</p></div>
         <div class="empty-state hidden" id="paymentsEmpty">
           <div class="empty-icon">₱</div>
           <h3>No payment records</h3>
           <p>Payments will appear here once added to an order.</p>
         </div>
+        <section class="payment-record-section">
+          <div class="payment-record-heading"><div><h3>Financing Payments</h3><p>Settled after the financing provider remits the payment.</p></div></div>
+          <hr class="payment-record-divider">
+          <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Method</th><th>Amount</th><th>Net Amount</th><th>Status</th><th>Date Process</th><th>EDC</th></tr></thead><tbody id="financingPaymentsTable"></tbody></table></div>
+          <div class="empty-state hidden" id="financingPaymentsEmpty"><h3>No financing payments</h3><p>Financing payments will appear here.</p></div>
+        </section>
       </section>
 
     </main>
@@ -290,6 +300,30 @@
     </section>
   </div>
 
+  <!-- PAYMENT TYPE MODAL -->
+  <div class="modal-backdrop" id="paymentTypeModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="paymentTypeModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">PAYMENT TYPE</p>
+          <h2 id="paymentTypeModalTitle">Choose Payment Type</h2>
+          <p class="modal-subtitle" id="paymentTypeCustomer"></p>
+        </div>
+        <button type="button" class="icon-button" data-close="paymentTypeModal" aria-label="Close">×</button>
+      </div>
+      <div class="payment-type-options">
+        <button type="button" class="payment-type-option" data-payment-type="straight">
+          <strong>Straight Payment</strong>
+          <span>Choose a crediting account for the payment.</span>
+        </button>
+        <button type="button" class="payment-type-option" data-payment-type="financing">
+          <strong>Financing Payment</strong>
+          <span>Choose a financing provider.</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
   <!-- PAYMENT MODAL -->
   <div class="modal-backdrop" id="paymentModal" aria-hidden="true">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
@@ -323,8 +357,7 @@
           <div id="paymentRows"></div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close="paymentModal">Close</button>
-          <button type="submit" class="btn btn-primary">Save Payments</button>
+          <button type="button" class="btn btn-primary" id="savePaymentsBtn">Save Payments</button>
         </div>
       </form>
     </section>
