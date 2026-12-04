@@ -705,6 +705,28 @@ function openPayment(orderId, paymentType) {
   openModal('paymentModal');
 }
 
+function getPaymentFormStatuses(method) {
+  return isInstantStraightPaymentMethod(method)
+    ? ['Pending', 'Credited']
+    : ['Pending', 'Confirmed', 'Credited'];
+}
+
+function refreshPaymentFormStatus(row, preferredStatus) {
+  const method = row.querySelector('.pay-method').value;
+  const statusSelect = row.querySelector('.pay-status');
+  const currentStatus = preferredStatus || statusSelect.value;
+  const statuses = getPaymentFormStatuses(method);
+  statusSelect.innerHTML = statuses.map(function (status) {
+    const disabled = status === 'Credited' && !isInstantStraightPaymentMethod(method) && currentStatus === 'Pending' ? ' disabled' : '';
+    return '<option value="' + status + '"' + disabled + '>' + (status === 'Confirmed' ? 'Confirm' : status) + '</option>';
+  }).join('');
+  statusSelect.value = statuses.indexOf(currentStatus) !== -1 ? currentStatus : 'Pending';
+  if (statusSelect.value === 'Confirmed' || (statusSelect.value === 'Credited' && isInstantStraightPaymentMethod(method))) {
+    const dateInput = row.querySelector('.pay-date');
+    if (!dateInput.value) dateInput.value = todayISO();
+  }
+}
+
 function addPaymentRow(paymentType) {
   paymentType = paymentType || $('paymentModal').dataset.paymentType || 'straight';
   const row = document.createElement('div');
@@ -725,15 +747,21 @@ function addPaymentRow(paymentType) {
       '</span>' +
     '</label>' +
     '<label class="pay-amount-wrap">Amount<input class="pay-amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>' +
-    '<label class="pay-status-wrap">Status<select class="pay-status"><option value="Pending">Pending</option><option value="Confirmed">Confirmed</option></select></label>' +
+    '<label class="pay-status-wrap">Status<select class="pay-status"></select></label>' +
     '<label class="pay-date-wrap">' + (paymentType === 'financing' ? 'Date Process' : 'Date Settled') + '<input class="pay-date" type="date" value=""></label>' +
     '<button class="remove-row" type="button" aria-label="Remove payment">×</button>';
 
   const statusSelect = row.querySelector('.pay-status');
   const dateInput = row.querySelector('.pay-date');
+  refreshPaymentFormStatus(row, 'Pending');
 
   statusSelect.addEventListener('change', function () {
-    if (statusSelect.value === 'Confirmed' && !dateInput.value) dateInput.value = todayISO();
+    if (statusSelect.value === 'Confirmed' || (statusSelect.value === 'Credited' && isInstantStraightPaymentMethod(row.querySelector('.pay-method').value))) {
+      if (!dateInput.value) dateInput.value = todayISO();
+    }
+    // Rebuild the options so Credited becomes available after a delayed
+    // payment has first been moved to Confirmed.
+    refreshPaymentFormStatus(row, statusSelect.value);
   });
 
   row.querySelector('.remove-row').addEventListener('click', function () {
@@ -762,8 +790,8 @@ function addPaymentRowPreservingValues() {
     row.querySelector('.pay-method').value = saved.method;
     row.querySelector('.pay-method-trigger').textContent = saved.method;
     row.querySelector('.pay-amount').value = saved.amount;
-    row.querySelector('.pay-status').value = saved.status;
     row.querySelector('.pay-date').value = saved.date;
+    refreshPaymentFormStatus(row, saved.status);
   });
 }
 
@@ -777,7 +805,7 @@ async function savePayments(event) {
       method: row.querySelector('.pay-method').value,
       amount: Number(row.querySelector('.pay-amount').value),
       status: row.querySelector('.pay-status').value,
-      dateSettled: row.querySelector('.pay-date').value,
+      dateSettled: row.querySelector('.pay-date').value || ((row.querySelector('.pay-status').value === 'Confirmed' || (row.querySelector('.pay-status').value === 'Credited' && isInstantStraightPaymentMethod(row.querySelector('.pay-method').value))) ? todayISO() : ''),
       archived: false
     };
   });
@@ -1196,6 +1224,7 @@ function bindEvents() {
       const input = control.querySelector('.pay-method');
       input.value = methodOption.dataset.payMethodOption;
       trigger.textContent = methodOption.dataset.payMethodOption;
+      refreshPaymentFormStatus(control.closest('.payment-row'));
       control.querySelector('.pay-method-menu').hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
       return;
