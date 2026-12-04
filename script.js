@@ -2,6 +2,12 @@
 
 const $ = (id) => document.getElementById(id);
 
+// Keep a temporarily unavailable view element from crashing the Android WebView.
+function setHTML(id, html) {
+  const element = $(id);
+  if (element) element.innerHTML = html;
+}
+
 // Hardcoded Supabase Credentials
 const SUPABASE_URL = 'https://doqerudtbguyozcncgrr.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Y8YOe4LGU4bJ30HMdHQIFw_6dhfX191';
@@ -411,12 +417,12 @@ function resetOrderForm() {
   $('downpaymentMethod').value = 'Cash';
   $('downpaymentMethod').disabled = false;
   $('orderStatus').value = 'Ongoing';
-  $('itemsContainer').innerHTML = '';
+  setHTML('itemsContainer', '');
   addItemRow();
   $('city').disabled = true;
   $('barangay').disabled = true;
-  $('city').innerHTML = '<option value="">Select city / municipality</option>';
-  $('barangay').innerHTML = '<option value="">Select barangay</option>';
+  setHTML('city', '<option value="">Select city / municipality</option>');
+  setHTML('barangay', '<option value="">Select barangay</option>');
   $('handlerWrap').classList.add('hidden');
   $('handlerOtherWrap').classList.add('hidden');
   $('sellerOtherWrap').classList.add('hidden');
@@ -605,7 +611,7 @@ async function editOrder(orderId) {
   updateSellerOtherVisibility();
 
   const items = getOrderItems(order);
-  $('itemsContainer').innerHTML = '';
+  setHTML('itemsContainer', '');
   if (items.length) items.forEach(addItemRow); else addItemRow();
 
   updateHandlerOptions();
@@ -655,18 +661,18 @@ function renderPaymentHistory(orderId) {
   const history = state.payments.filter(function (p) { return String(p.orderId) === String(orderId); });
 
   if (!history.length) {
-    $('paymentHistory').innerHTML = '<p class="field-hint">No payments recorded yet.</p>';
+    setHTML('paymentHistory', '<p class="field-hint">No payments recorded yet.</p>');
     return;
   }
 
-  $('paymentHistory').innerHTML = history.sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); })
+  setHTML('paymentHistory', history.sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); })
     .map(function (payment) {
       return '<div class="history-row">' +
         '<div><strong>' + escapeHTML(payment.method || 'Payment') + '</strong><br>' +
           '<span>' + escapeHTML(formatDateDisplay(payment.dateSettled) || 'Not settled') + ' · ' + escapeHTML(payment.status || 'Pending') + '</span></div>' +
         '<strong>' + money(payment.amount) + '</strong>' +
         '</div>';
-    }).join('');
+    }).join(''));
 }
 
 function openPaymentTypeChooser(orderId) {
@@ -685,7 +691,7 @@ function openPayment(orderId, paymentType) {
   $('paymentCustomer').textContent = order.name || 'Customer';
   renderPaymentSummary(order);
   renderPaymentHistory(order.id);
-  $('paymentRows').innerHTML = '';
+  setHTML('paymentRows', '');
   $('paymentModal').dataset.paymentType = paymentType;
   addPaymentRow(paymentType);
   openModal('paymentModal');
@@ -837,8 +843,8 @@ function renderPaymentRecords() {
     '</tr>';
   }).join(''); };
 
-  $('straightPaymentsTable').innerHTML = renderRows(straightRecords, false);
-  $('financingPaymentsTable').innerHTML = renderRows(financingRecords, true);
+  setHTML('straightPaymentsTable', renderRows(straightRecords, false));
+  setHTML('financingPaymentsTable', renderRows(financingRecords, true));
   $('paymentsEmpty').classList.add('hidden');
   $('straightPaymentsEmpty').classList.toggle('hidden', straightRecords.length > 0);
   $('financingPaymentsEmpty').classList.toggle('hidden', financingRecords.length > 0);
@@ -891,6 +897,7 @@ async function fetchPSGC(url) {
 async function loadProvinces(selectedOrder) {
   selectedOrder = selectedOrder || {};
   const provinceSelect = $('province');
+  if (!provinceSelect) return;
   provinceSelect.innerHTML = '<option value="">Loading provinces...</option>';
 
   try {
@@ -918,6 +925,7 @@ async function loadCities(selectedCityCode, selectedBarangayCode) {
 
   const citySelect = $('city');
   const barangaySelect = $('barangay');
+  if (!citySelect || !barangaySelect) return;
   citySelect.disabled = true;
   barangaySelect.disabled = true;
   citySelect.innerHTML = '<option value="">Loading cities / municipalities...</option>';
@@ -944,6 +952,7 @@ async function loadBarangays(selectedBarangayCode) {
   if (!cityCode) return;
 
   const barangaySelect = $('barangay');
+  if (!barangaySelect) return;
   barangaySelect.disabled = true;
   barangaySelect.innerHTML = '<option value="">Loading barangays...</option>';
 
