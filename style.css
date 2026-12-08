@@ -156,8 +156,26 @@ input[type="number"] {
 .order-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);
   padding:14px;box-shadow:var(--shadow-sm);min-width:0;transition:all .2s ease}
 .order-card:hover{box-shadow:var(--shadow);border-color:#cde2d3}
-.card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
-.card-date{font-size:11px;color:var(--muted)}
+.card-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin-bottom:10px;gap:8px}
+.card-top .status-pill{justify-self:start}
+.card-date{justify-self:center;font-size:11px;color:var(--muted)}
+.card-menu-wrap{position:relative;justify-self:end}
+.card-more-button{width:36px;height:36px;border-radius:9px;color:#66766d;font-size:15px;line-height:1;
+  letter-spacing:2px;padding:0 7px 4px 9px;transition:all .15s}
+.card-more-button:hover,.card-more-button[aria-expanded="true"]{background:#edf4ef;color:var(--green-900)}
+.card-menu{position:absolute;z-index:20;min-width:170px;padding:5px;border:1px solid var(--line);
+  border-radius:10px;background:#fff;box-shadow:var(--shadow-lg)}
+.card-actions-menu{top:40px;right:0}
+.card-menu-item{width:100%;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:7px;
+  background:#fff;color:#46564d;text-align:left;font-size:12px;font-weight:700;white-space:nowrap}
+.card-menu-item:hover{background:var(--green-50);color:var(--green-900)}
+.card-menu-item.active{background:#f3f7f4;color:var(--green-900)}
+.card-menu-item.danger{color:var(--red)}
+.card-menu-item.danger:hover{background:var(--red-50)}
+.menu-status-dot{width:8px;height:8px;border-radius:50%;background:#b07717;flex-shrink:0}
+.menu-status-dot.completed{background:#27804a}
+.menu-status-dot.cancelled{background:#c84646}
+.menu-status-dot.shipped,.menu-status-dot.ready-for-pickup,.menu-status-dot.for-delivery{background:#3477ad}
 
 /* ---------- STATUS PILLS ---------- */
 .status-pill,.payment-pill{display:inline-flex;align-items:center;gap:6px;
@@ -182,6 +200,9 @@ input[type="number"] {
 .balance-value{font-size:17px;color:var(--red)}
 .balance-value.zero{color:#27804a}
 .card-actions{display:flex;gap:6px;margin-top:6px}
+.card-status-control{position:relative;flex:1}
+.card-status-button{width:100%}
+.card-status-menu{right:0;bottom:50px;min-width:190px}
 .card-action{flex:1;border:1px solid var(--line);background:#fbfdfb;border-radius:8px;
   padding:9px 4px;color:#526158;font-size:11px;font-weight:700;transition:all .15s;min-height:44px}
 .card-action:hover{background:var(--green-50);border-color:#c7e2ce;color:var(--green-900)}
