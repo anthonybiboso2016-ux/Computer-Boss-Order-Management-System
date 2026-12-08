@@ -349,12 +349,26 @@ function createOrderCard(order) {
     .filter(Boolean).join(', ') || 'Address not provided';
   const contacts = [order.contact1, order.contact2].filter(Boolean).map(escapeHTML).join(' / ');
   const handlerText = order.handler ? ' · ' + escapeHTML(order.handler) : '';
+  const statuses = ['Ongoing', 'Ready for Pickup', 'For Delivery', 'Shipped', 'Completed', 'Cancelled'];
+  const currentStatus = order.status || order.orderStatus || 'Ongoing';
+  const statusOptions = statuses.map(function (status) {
+    return '<button type="button" class="card-menu-item' + (status === currentStatus ? ' active' : '') +
+      '" data-update-status="' + escapeHTML(order.id) + '" data-status="' + escapeHTML(status) + '">' +
+      '<span class="menu-status-dot ' + getStatusClass(status) + '"></span>' + escapeHTML(status) + '</button>';
+  }).join('');
 
   return '' +
     '<article class="order-card">' +
       '<div class="card-top">' +
-        '<span class="status-pill ' + getStatusClass(order.status || order.orderStatus) + '">' + escapeHTML(order.status || order.orderStatus || 'Ongoing') + '</span>' +
+        '<span class="status-pill ' + getStatusClass(currentStatus) + '">' + escapeHTML(currentStatus) + '</span>' +
         '<span class="card-date">' + escapeHTML(order.date || '') + '</span>' +
+        '<div class="card-menu-wrap">' +
+          '<button class="card-more-button" type="button" data-card-menu="' + escapeHTML(order.id) + '" aria-label="Order actions" aria-expanded="false">•••</button>' +
+          '<div class="card-menu card-actions-menu" data-card-actions-menu="' + escapeHTML(order.id) + '" hidden>' +
+            '<button type="button" class="card-menu-item" data-edit="' + escapeHTML(order.id) + '">✎ <span>Edit order</span></button>' +
+            '<button type="button" class="card-menu-item danger" data-delete="' + escapeHTML(order.id) + '">⌫ <span>Delete order</span></button>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
       '<div class="customer-name">' + escapeHTML(order.name || 'Unnamed customer') + '</div>' +
       '<p class="card-contact">' + (contacts || 'No contact number') + '</p>' +
@@ -370,8 +384,12 @@ function createOrderCard(order) {
       '<p class="card-meta">Seller: ' + escapeHTML(order.seller || '—') + ' · ' + escapeHTML(order.orderType || '—') + handlerText + '</p>' +
       '<div class="card-actions">' +
         '<button class="card-action" type="button" data-pay="' + escapeHTML(order.id) + '">₱ Pay</button>' +
-        '<button class="card-action" type="button" data-edit="' + escapeHTML(order.id) + '">✎ Edit</button>' +
-        '<button class="card-action" type="button" data-delete="' + escapeHTML(order.id) + '">⌫ Delete</button>' +
+        '<div class="card-status-control">' +
+          '<button class="card-action card-status-button" type="button" data-status-menu="' + escapeHTML(order.id) + '" aria-expanded="false">↻ Status</button>' +
+          '<div class="card-menu card-status-menu" data-card-status-menu="' + escapeHTML(order.id) + '" hidden>' +
+            statusOptions +
+          '</div>' +
+        '</div>' +
       '</div>' +
     '</article>';
 }
@@ -689,6 +707,39 @@ async function deleteOrder(orderId) {
     if (error) throw error;
     toast('Order archived successfully.');
     await refreshData(false);
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+async function updateOrderStatus(orderId, newStatus) {
+  const order = state.orders.find(function (item) { return String(item.id) === String(orderId); });
+  if (!order || newStatus === (order.status || order.orderStatus)) return;
+
+  if (newStatus === 'Completed' && getOrderBalance(order) !== 0) {
+    toast('This order cannot be completed while the balance is not zero.');
+    return;
+  }
+
+  try {
+    const updates = { status: newStatus, updatedAt: new Date().toISOString() };
+    const { error } = await state.supabase.from('orders').update(updates).eq('id', orderId);
+    if (error) throw error;
+
+    if (newStatus === 'Cancelled') {
+      const { error: paymentError } = await state.supabase.from('payments').delete().eq('orderId', orderId);
+      if (paymentError) throw paymentError;
+      state.payments = state.payments.filter(function (payment) {
+        return String(payment.orderId) !== String(orderId);
+      });
+    }
+
+    const orderIndex = state.orders.findIndex(function (item) { return String(item.id) === String(orderId); });
+    if (orderIndex !== -1) {
+      state.orders[orderIndex] = Object.assign({}, state.orders[orderIndex], updates);
+    }
+    renderEverything();
+    toast('Order status changed to ' + newStatus + '.');
   } catch (error) {
     toast(error.message);
   }
@@ -1227,12 +1278,22 @@ function bindEvents() {
     const payButton = event.target.closest('[data-pay]');
     const editButton = event.target.closest('[data-edit]');
     const deleteButton = event.target.closest('[data-delete]');
+    const cardMenuButton = event.target.closest('[data-card-menu]');
+    const statusMenuButton = event.target.closest('[data-status-menu]');
+    const statusOption = event.target.closest('[data-update-status]');
     const confirmBtn = event.target.closest('[data-confirm-payment]');
     const revertBtn = event.target.closest('[data-revert-payment]');
     const creditedBtn = event.target.closest('[data-credited-payment]');
     const revertCreditedBtn = event.target.closest('[data-revert-credited-payment]');
 
     const paymentTypeButton = event.target.closest('[data-payment-type]');
+    if (!event.target.closest('.card-menu-wrap') && !event.target.closest('.card-status-control')) {
+      document.querySelectorAll('.card-actions-menu:not([hidden]), .card-status-menu:not([hidden])').forEach(function (menu) {
+        menu.hidden = true;
+        const trigger = menu.parentElement.querySelector('[data-card-menu], [data-status-menu]');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      });
+    }
     if (savePaymentsButton) {
       event.preventDefault();
       savePayments(event);
@@ -1275,6 +1336,42 @@ function bindEvents() {
       refreshPaymentFormStatus(control.closest('.payment-row'));
       control.querySelector('.pay-method-menu').hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (cardMenuButton) {
+      const menu = document.querySelector('[data-card-actions-menu="' + cardMenuButton.dataset.cardMenu + '"]');
+      const isOpen = menu && !menu.hidden;
+      document.querySelectorAll('.card-actions-menu:not([hidden])').forEach(function (openMenu) {
+        openMenu.hidden = true;
+        const trigger = openMenu.parentElement.querySelector('[data-card-menu]');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      });
+      if (menu) {
+        menu.hidden = isOpen;
+        cardMenuButton.setAttribute('aria-expanded', String(!isOpen));
+      }
+      return;
+    }
+    if (statusMenuButton) {
+      const menu = document.querySelector('[data-card-status-menu="' + statusMenuButton.dataset.statusMenu + '"]');
+      const isOpen = menu && !menu.hidden;
+      document.querySelectorAll('.card-status-menu:not([hidden])').forEach(function (openMenu) {
+        openMenu.hidden = true;
+        const trigger = openMenu.parentElement.querySelector('[data-status-menu]');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      });
+      if (menu) {
+        menu.hidden = isOpen;
+        statusMenuButton.setAttribute('aria-expanded', String(!isOpen));
+      }
+      return;
+    }
+    if (statusOption) {
+      const menu = statusOption.closest('.card-status-menu');
+      if (menu) menu.hidden = true;
+      const trigger = menu && menu.parentElement.querySelector('[data-status-menu]');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      updateOrderStatus(statusOption.dataset.updateStatus, statusOption.dataset.status);
       return;
     }
     if (payButton) openPaymentTypeChooser(payButton.dataset.pay);
