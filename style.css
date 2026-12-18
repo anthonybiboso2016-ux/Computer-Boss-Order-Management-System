@@ -164,6 +164,7 @@ input[type="number"] {
 .customer-payment-balance{text-align:right;font-size:14px;color:var(--red)}
 .customer-payment-balance.zero{color:#87948b}
 .customer-detail-heading{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.order-card.return-target{outline:3px solid rgba(35,106,67,.45);outline-offset:3px}
 .customer-summary-grid{margin-bottom:18px}
 .customer-orders-list{display:grid;gap:8px;margin-bottom:18px}
 .customer-order-payment{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}

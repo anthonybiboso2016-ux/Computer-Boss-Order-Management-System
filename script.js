@@ -16,6 +16,7 @@ const state = {
   orders: [],
   payments: [],
   selectedPaymentCustomer: null,
+  selectedPaymentOrderId: null,
   customerDateSortDirection: 'desc',
   psgc: { provinces: [] },
   supabase: null,
@@ -560,7 +561,7 @@ function createOrderCard(order) {
   const notes = String(order.notes || '').trim();
   const orderHighlights = [
     changes
-      ? '<div class="card-highlight"><span class="card-highlight-label">Changes / Cash Change</span><strong class="card-highlight-value">' + escapeHTML(changes) + '</strong></div>'
+      ? '<div class="card-highlight"><span class="card-highlight-label">Changes</span><strong class="card-highlight-value">' + escapeHTML(changes) + '</strong></div>'
       : '',
     notes
       ? '<div class="card-highlight notes"><span class="card-highlight-label">Notes</span><strong class="card-highlight-value">' + escapeHTML(notes) + '</strong></div>'
@@ -575,7 +576,7 @@ function createOrderCard(order) {
   }).join('');
 
   return '' +
-    '<article class="order-card">' +
+    '<article class="order-card" data-order-card="' + escapeHTML(order.id) + '">' +
       '<div class="card-top">' +
         '<span class="status-pill ' + getStatusClass(currentStatus) + '">' + escapeHTML(currentStatus) + '</span>' +
         '<span class="card-date">' + escapeHTML(order.date || '') + '</span>' +
@@ -1029,8 +1030,34 @@ function openCustomerPaymentsForOrder(orderId) {
 
   const customerName = String(order.name || 'Unnamed customer').trim() || 'Unnamed customer';
   state.selectedPaymentCustomer = customerName.toLocaleLowerCase();
+  state.selectedPaymentOrderId = String(order.id);
   navigate('payments');
   renderPaymentRecords();
+}
+
+function returnToOrderDashboard() {
+  const selectedOrderId = state.selectedPaymentOrderId;
+  const customerKey = state.selectedPaymentCustomer;
+  const customer = getPaymentCustomerGroups().find(function (item) {
+    return item.key === customerKey;
+  });
+  const orderId = selectedOrderId || (customer && customer.orders[0] ? String(customer.orders[0].id) : '');
+
+  state.selectedPaymentCustomer = null;
+  state.selectedPaymentOrderId = null;
+  navigate('dashboard');
+  if (orderId) {
+    requestAnimationFrame(function () {
+      const orderCard = Array.from(document.querySelectorAll('[data-order-card]')).find(function (card) {
+        return card.dataset.orderCard === orderId;
+      });
+      if (orderCard) {
+        orderCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        orderCard.classList.add('return-target');
+        window.setTimeout(function () { orderCard.classList.remove('return-target'); }, 1800);
+      }
+    });
+  }
 }
 
 function getPaymentFormStatuses(method) {
@@ -1200,6 +1227,7 @@ function renderPaymentRecords() {
       return;
     }
     state.selectedPaymentCustomer = null;
+    state.selectedPaymentOrderId = null;
   }
   $('paymentOverviewStats').classList.remove('hidden');
   $('paymentCustomersDashboard').classList.remove('hidden');
@@ -1603,6 +1631,7 @@ function bindEvents() {
     const openCustomerPaymentsButton = event.target.closest('[data-open-customer-payments]');
     const customerPaymentButton = event.target.closest('[data-payment-customer]');
     const paymentDashboardBack = event.target.closest('#paymentDashboardBack');
+    const mainDashboardBack = event.target.closest('#mainDashboardBack');
     const customerDateSortButton = event.target.closest('#customerDateSortBtn');
 
     const paymentTypeButton = event.target.closest('[data-payment-type]');
@@ -1652,11 +1681,19 @@ function bindEvents() {
       const customer = getPaymentCustomerGroups().find(function (item) {
         return item.key === state.selectedPaymentCustomer;
       });
-      if (customer) renderCustomerPaymentDetail(customer);
+      if (customer) {
+        state.selectedPaymentOrderId = customer.orders[0] ? String(customer.orders[0].id) : null;
+        renderCustomerPaymentDetail(customer);
+      }
+      return;
+    }
+    if (mainDashboardBack) {
+      returnToOrderDashboard();
       return;
     }
     if (paymentDashboardBack) {
       state.selectedPaymentCustomer = null;
+      state.selectedPaymentOrderId = null;
       $('paymentOverviewStats').classList.remove('hidden');
       $('customerPaymentDetail').classList.add('hidden');
       $('paymentCustomersDashboard').classList.remove('hidden');

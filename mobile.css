@@ -74,8 +74,8 @@ body.android-app .sidebar{padding-top:max(39px,calc(env(safe-area-inset-top, 0px
 .customer-payment-card{padding:12px 10px}
 .customer-payment-date{font-size:10px}
 .customer-payment-name,.customer-payment-balance{font-size:11px}
-.customer-detail-heading{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}
-.customer-detail-heading .btn{min-height:42px}
+.customer-detail-heading{align-items:stretch;flex-direction:row;gap:8px;margin-bottom:12px}
+.customer-detail-heading .btn{flex:1;min-height:42px;padding:8px;font-size:11px;line-height:1.2;white-space:normal}
 .customer-payments-table-wrap table{min-width:620px}
 .modal-backdrop{
   align-items:flex-start;justify-content:center;overflow-y:auto;
