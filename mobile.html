@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15442c">
+  <meta name="description" content="Computer Boss order and payment management app.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Computer Boss">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="192x192" href="app-icon-192.png">
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml">
+  <title>Computer Boss | Mobile App</title>
+  <link rel="stylesheet" href="style.css?v=3.9.2">
+  <link rel="stylesheet" href="mobile.css?v=3.9.2">
+  <!-- Supabase Library -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+
+    <aside class="sidebar">
+      <button class="brand" id="adminDashboardBtn" type="button" title="Open Admin Dashboard">
+        <span class="brand-mark">CB</span>
+        <span class="brand-copy">
+          <strong>Computer Boss</strong>
+          <small>ORDER MANAGEMENT</small>
+        </span>
+      </button>
+
+      <nav class="main-nav" aria-label="Main navigation">
+          <button type="button" class="nav-link active" data-view="dashboard"><span aria-hidden="true"><img src="Dashboard%20Icon.png" alt=""></span><em>Dashboard</em></button>
+        <button type="button" class="nav-link" data-view="payments"><span aria-hidden="true"><img src="Payments%20Icon.png" alt=""></span><em>Payments</em></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="connection-indicator"><i id="connectionDot"></i><span id="connectionText">Connecting...</span></div>
+        <small>Computer Boss · Management</small>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">
+          <p class="eyebrow" id="pageEyebrow">OVERVIEW</p>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="top-actions">
+          <span class="today-label" id="todayLabel"></span>
+          <button type="button" class="btn btn-outline install-app-btn hidden" id="installAppBtn">Install App</button>
+          <button type="button" class="btn btn-primary" id="newOrderBtn">＋<span class="btn-label"> Create Order</span></button>
+        </div>
+      </header>
+
+      <section class="view active" id="view-dashboard">
+        <div class="welcome-row">
+          <div>
+            <h2>Welcome back!</h2>
+            <p>Here's what's happening with your orders.</p>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-icon green">▤</span>
+            <span class="stat-label">Total Orders</span>
+            <strong id="statTotal">0</strong>
+            <small>All recorded orders</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon amber">◷</span>
+            <span class="stat-label">Ongoing</span>
+            <strong id="statOngoing">0</strong>
+            <small>Currently in progress</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon blue">₱</span>
+            <span class="stat-label">Total Collected</span>
+            <strong id="statCollected">₱0.00</strong>
+            <small>Confirmed payments</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon red">⌁</span>
+            <span class="stat-label">Outstanding</span>
+            <strong id="statBalance">₱0.00</strong>
+            <small>Remaining balances</small>
+          </article>
+        </div>
+
+        <div class="orders-sticky-panel">
+          <div class="section-heading">
+            <div>
+              <h2>▤ Orders</h2>
+              <p>Search and filter all saved orders</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="search-wrap">
+              <span>⌕</span>
+              <input id="orderSearch" type="search" placeholder="Search customer, contact or item..." aria-label="Search orders">
+            </div>
+            <div class="toolbar-selects">
+              <select id="orderStatusFilter" aria-label="Filter order status">
+                <option value="all">All statuses</option>
+                <option>Draft</option>
+                <option>Ongoing</option>
+                <option>Ready for Pickup</option>
+                <option>For Delivery</option>
+                <option>Shipped</option>
+                <option>Completed</option>
+                <option>Cancelled</option>
+              </select>
+              <select id="orderSellerFilter" aria-label="Filter seller">
+                <option value="all">All sellers</option>
+                <option>Arian</option>
+                <option>Vicky</option>
+                <option>Ralph</option>
+                <option>Dennis</option>
+                <option>Others</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="order-grid" id="recentOrders"></div>
+        <div class="empty-state hidden" id="ordersEmpty">
+          <div class="empty-icon">⌕</div>
+          <h3>No matching orders</h3>
+          <p>Try changing your search or filters.</p>
+        </div>
+        <div class="empty-state" id="dashboardEmpty">
+          <div class="empty-icon">▤</div>
+          <h3>No orders yet</h3>
+          <p>Create your first order to get started.</p>
+        </div>
+      </section>
+
+      <section class="view" id="view-payments">
+        <div class="stats-grid payment-overview-grid" id="paymentOverviewStats">
+          <article class="stat-card payment-total-card invoice-total-card">
+            <span class="stat-label">Total Invoice</span>
+            <strong id="paymentTotalInvoice">₱0.00</strong>
+            <small>All recorded orders</small>
+          </article>
+          <article class="stat-card payment-total-card balance-total-card">
+            <span class="stat-label">Total Balance</span>
+            <strong id="paymentTotalBalance">₱0.00</strong>
+            <small>Remaining across all orders</small>
+          </article>
+        </div>
+        <hr class="payment-record-divider payment-dashboard-divider">
+
+        <div id="paymentCustomersDashboard">
+          <div class="customer-payment-list-heading">
+            <span class="customer-order-date-heading">Order Date<button type="button" class="customer-date-sort" id="customerDateSortBtn" aria-label="Order date sorted descending. Activate to sort ascending." title="Order date sorted descending">↓</button></span><span>MOP</span><span>Customer Name</span><span>Balance</span>
+          </div>
+          <div class="customer-payment-list" id="customerPaymentList"></div>
+          <div class="empty-state hidden" id="customerPaymentsEmpty">
+            <div class="empty-icon">₱</div>
+            <h3>No customer orders yet</h3>
+            <p>Customer payment summaries will appear here when orders are added.</p>
+          </div>
+        </div>
+
+        <section class="customer-payment-detail hidden" id="customerPaymentDetail">
+          <div class="customer-detail-heading">
+            <button type="button" class="btn btn-outline" id="paymentDashboardBack">← Back to customers</button>
+            <button type="button" class="btn btn-outline" id="paymentMainDashboard">Main Dashboard</button>
+          </div>
+          <div class="stats-grid customer-summary-grid">
+            <article class="stat-card customer-summary-card invoice-total-card">
+              <span class="stat-label">Invoice Amount</span>
+              <strong id="customerInvoiceTotal">₱0.00</strong>
+            </article>
+            <article class="stat-card customer-summary-card balance-total-card">
+              <span class="stat-label">Balance</span>
+              <strong id="customerBalanceTotal">₱0.00</strong>
+            </article>
+          </div>
+          <div class="section-heading">
+            <div><h3>Orders</h3><p>Choose an order to record a payment.</p></div>
+          </div>
+          <div class="customer-orders-list" id="customerOrdersList"></div>
+          <div class="section-heading">
+            <div><h3>Payment History</h3><p>Choose a payment status in the Action column.</p></div>
+          </div>
+          <div class="table-wrap customer-payments-table-wrap">
+            <table class="customer-payments-table">
+              <thead><tr><th>Payment Date</th><th>Amount</th><th>Mode of Payment</th><th>Action</th></tr></thead>
+              <tbody id="customerPaymentRows"></tbody>
+            </table>
+          </div>
+          <div class="empty-state hidden" id="customerPaymentHistoryEmpty">
+            <h3>No payments recorded</h3>
+            <p>Payments added to this customer's orders will appear here.</p>
+          </div>
+        </section>
+      </section>
+
+
+      <section class="view admin-view" id="view-admin" aria-label="Admin dashboard">
+        <div class="admin-heading">
+          <div>          <p class="eyebrow">ORDERS OVERVIEW</p><h2>Admin Dashboard</h2>
+            <p>All active and saved orders, excluding deleted orders.</p></div>
+          <button type="button" class="btn btn-outline admin-logout" id="adminMainDashboardBtn">Main Dashboard</button>
+        </div>
+        <div class="admin-toolbar">
+          <div class="admin-quick-filters" role="group" aria-label="Filter by date">
+            <button type="button" class="admin-filter active" data-admin-period="all">All dates</button>
+            <button type="button" class="admin-filter" data-admin-period="month">This Month</button>
+            <button type="button" class="admin-filter" data-admin-period="week">This Week</button>
+            <button type="button" class="admin-filter" data-admin-period="today">Today</button>
+          </div>
+          <label class="admin-type-filter">Order Type<select id="adminOrderTypeFilter">
+            <option value="all">All types</option><option value="Delivery">Delivery</option>
+            <option value="Shipping">Shipping</option><option value="Pickup">Pick up</option>
+          </select></label>
+        </div>
+        <div class="admin-table-wrap"><table class="admin-orders-table">
+          <thead><tr>
+            <th><button type="button" id="adminDateSortBtn" class="admin-sort-btn">OD <span id="adminSortArrow">↓</span></button></th>
+            <th>Customer Name</th><th>Address</th><th>Order Type</th><th>FD</th>
+            <th class="admin-balance-heading">Balance</th>
+          </tr></thead>
+          <tbody id="adminOrdersBody"></tbody>
+        </table><div class="admin-empty hidden" id="adminOrdersEmpty">No orders match the selected filters.</div></div>
+        <p class="admin-order-count" id="adminOrderCount"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ORDER MODAL -->
+  <div class="modal-backdrop" id="orderModal" aria-hidden="true">
+    <section class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">ORDER DETAILS</p>
+          <h2 id="orderModalTitle">Create New Order</h2>
+        </div>
+        <button type="button" class="icon-button" data-close="orderModal" aria-label="Close">×</button>
+      </div>
+
+      <form id="orderForm">
+        <input type="hidden" id="editOrderId">
+
+        <div class="form-section">
+          <h3>Customer Information</h3>
+          <div class="form-grid two">
+            <label>Order Date<input type="date" id="orderDate" required></label>
+            <label>Fulfillment Date<input type="date" id="fulfillmentDate" required></label>
+            <label>Customer Name<input id="customerName" required placeholder="Enter customer name"></label>
+            <label>Contact Number 1<input id="contact1" required inputmode="tel" placeholder="09XX XXX XXXX"></label>
+            <label>Contact Number 2 <em>Optional</em><input id="contact2" inputmode="tel" placeholder="Optional contact number"></label>
+            <label>Province<select id="province" required><option value="">Select province</option></select></label>
+            <label>City / Municipality<select id="city" required disabled><option value="">Select city / municipality</option></select></label>
+            <label>Barangay<select id="barangay" required disabled><option value="">Select barangay</option></select></label>
+            <label>Purok / Street / Landmark<input id="landmark" placeholder="House number, purok or landmark"></label>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="section-title-row">
+            <h3>Order Details</h3>
+            <button type="button" class="text-button" id="addItemBtn">＋ Add item</button>
+          </div>
+          <div id="itemsContainer"></div>
+          <div class="form-grid two">
+            <label>Changes<input id="changes" placeholder="Enter specification changes or special instructions"></label>
+            <label>Notes<input id="notes" placeholder="Additional notes"></label>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>Fulfillment & Seller</h3>
+          <div class="form-grid two">
+            <label>Order Type
+              <select id="orderType" required>
+                <option value="Pickup">Pickup</option>
+                <option value="Delivery">Delivery</option>
+                <option value="Shipping">Shipping</option>
+              </select>
+            </label>
+            <label id="handlerWrap" class="hidden">Rider / Courier<select id="handler"></select></label>
+            <label>Seller
+              <select id="seller" required>
+                <option value="Arian">Arian</option>
+                <option value="Vicky">Vicky</option>
+                <option value="Ralph">Ralph</option>
+                <option value="Dennis">Dennis</option>
+                <option value="Others">Others</option>
+              </select>
+            </label>
+            <label id="sellerOtherWrap" class="hidden">Other seller<input id="sellerOther" placeholder="Enter seller name"></label>
+            <label id="handlerOtherWrap" class="hidden">Other rider / courier<input id="handlerOther" placeholder="Enter name"></label>
+            <label>Order Status
+              <select id="orderStatus">
+                <option>Ongoing</option>
+                <option>Ready for Pickup</option>
+                <option>For Delivery</option>
+                <option>Shipped</option>
+                <option>Completed</option>
+                <option>Cancelled</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>Invoice & Initial Payment</h3>
+          <div class="form-grid two">
+            <label>Invoice Amount (₱)<input type="number" id="invoiceAmount" min="0" step="0.01" required placeholder="0.00"></label>
+            <label>Downpayment (₱)<input type="number" id="downpayment" min="0" step="0.01" value="0" required></label>
+            <label>Crediting Account
+              <select id="downpaymentMethod" required>
+                <option>Cash</option>
+                <option>Gcash **472</option>
+                <option>Gcash **776</option>
+                <option>BDO **2335</option>
+                <option>BPI **691</option>
+                <option>MariBank **1296</option>
+                <option>Credit Card (BDO **2335)</option>
+                <option>QRPH (BDO **2335)</option>
+                <option>Cheque (Denven Enterprise)</option>
+              </select>
+            </label>
+          </div>
+          <p class="field-hint">The downpayment is saved as the first payment record. Only confirmed payments reduce the balance.</p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="orderModal">Cancel</button>
+          <button type="button" class="btn btn-outline" id="saveDraftBtn">Save as Draft</button>
+          <button type="submit" class="btn btn-primary" id="saveOrderBtn">Save Order</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- PAYMENT TYPE MODAL -->
+  <div class="modal-backdrop" id="paymentTypeModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="paymentTypeModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">PAYMENT TYPE</p>
+          <h2 id="paymentTypeModalTitle">Choose Payment Type</h2>
+          <p class="modal-subtitle" id="paymentTypeCustomer"></p>
+        </div>
+        <button type="button" class="icon-button" data-close="paymentTypeModal" aria-label="Close">×</button>
+      </div>
+      <div class="payment-type-options">
+        <button type="button" class="payment-type-option" data-payment-type="straight">
+          <strong>Straight Payment</strong>
+          <span>Choose a crediting account for the payment.</span>
+        </button>
+        <button type="button" class="payment-type-option" data-payment-type="financing">
+          <strong>Financing Payment</strong>
+          <span>Choose a financing provider.</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="modal-backdrop" id="paymentModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">CUSTOMER COLLECTION</p>
+          <h2 id="paymentModalTitle">Make Payment</h2>
+          <p class="modal-subtitle" id="paymentCustomer"></p>
+        </div>
+        <button type="button" class="icon-button" data-close="paymentModal" aria-label="Close">×</button>
+      </div>
+
+      <div class="payment-summary">
+        <div><span>Invoice Amount</span><strong id="payInvoice">₱0.00</strong></div>
+        <div><span>Downpayment</span><strong id="payDownpayment">₱0.00</strong></div>
+        <div class="balance-box"><span>Remaining Balance</span><strong id="payBalance">₱0.00</strong></div>
+      </div>
+
+      <div class="payment-history">
+        <h3>Payment History</h3>
+        <div id="paymentHistory"></div>
+      </div>
+
+      <form id="paymentForm">
+        <input type="hidden" id="paymentOrderId">
+        <div class="form-section">
+          <div class="section-title-row">
+            <h3 id="paymentFormSectionTitle">Add Payment</h3>
+            <button type="button" class="text-button" id="addPaymentRowBtn">＋ Add payment</button>
+          </div>
+          <div id="paymentRows"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" id="savePaymentsBtn">Save Payments</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="notificationSetupModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="notificationSetupTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">ORDER ALERTS</p>
+          <h2 id="notificationSetupTitle">Stay updated on orders</h2>
+          <p class="modal-subtitle">Allow notifications for new orders and daily active-order reminders at 9:00 AM, 11:30 AM, and 4:00 PM (Asia/Manila).</p>
+        </div>
+      </div>
+      <p class="field-hint">Your device will ask for permission. On Android, daily reminders and new orders have separate notification channels for banners, sound, and vibration. Adjust banner settings under Android Settings, Notifications, then Computer Boss.</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="dismissNotificationSetupBtn">Not now</button>
+        <button type="button" class="btn btn-primary" id="allowOrderNotificationsBtn">Allow notifications</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- SALES REPORT -->
+  <div class="modal-backdrop" id="salesReportModal" aria-hidden="true">
+    <section class="modal modal-wide sales-report-modal" role="dialog" aria-modal="true" aria-labelledby="salesReportTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">ADMIN REPORT</p>
+          <h2 id="salesReportTitle">Sales Report</h2>
+          <p class="modal-subtitle" id="salesReportDate"></p>
+        </div>
+        <button type="button" class="icon-button" data-close="salesReportModal" aria-label="Close">×</button>
+      </div>
+      <div class="sales-report-content">
+        <div class="sales-report-chart-card">
+          <div class="sales-pie-chart" id="salesPieChart" aria-label="Sales report pie chart"></div>
+          <div class="sales-pie-legend" id="salesPieLegend"></div>
+        </div>
+        <div class="sales-report-summary" id="salesReportSummary"></div>
+        <div class="sales-report-table-section">
+          <h3>Today's Expected Credit Date</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Customer</th><th>Method</th><th>Amount</th><th>Net Amount</th><th>Date Process</th><th>EDC</th><th>Status</th></tr></thead>
+              <tbody id="salesReportRows"></tbody>
+            </table>
+          </div>
+          <div class="empty-state hidden" id="salesReportEmpty"><h3>No records for today's EDC</h3><p>No payment is expected to be credited today.</p></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="iosInstallModal" aria-hidden="true">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">IPHONE INSTALLATION</p>
+          <h2 id="iosInstallTitle">Add Computer Boss to your Home Screen</h2>
+          <p class="modal-subtitle">Install this app directly from Safari. No App Store download is needed.</p>
+        </div>
+        <button type="button" class="icon-button" data-close="iosInstallModal" aria-label="Close">×</button>
+      </div>
+      <ol class="ios-install-steps">
+        <li>Open this page in Safari on your iPhone or iPad.</li>
+        <li>Tap the Share button, then choose <strong>Add to Home Screen</strong>.</li>
+        <li>Tap <strong>Add</strong>. Computer Boss will appear as an app icon.</li>
+      </ol>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="iosInstallModal">Got it</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="script.js?v=3.9.2" defer></script>
+  <script>
+    (function () {
+      var installPrompt;
+      var installButton = document.getElementById('installAppBtn');
+      var isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+        navigator.standalone === true;
+      if (isIos && !isStandalone) installButton.classList.remove('hidden');
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        installPrompt = event;
+        installButton.classList.remove('hidden');
+      });
+      installButton.addEventListener('click', async function () {
+        if (installPrompt) {
+          installPrompt.prompt();
+          await installPrompt.userChoice;
+          installPrompt = null;
+          installButton.classList.add('hidden');
+          return;
+        }
+        if (isIos && !isStandalone) window.openModal('iosInstallModal');
+      });
+      window.addEventListener('appinstalled', function () {
+        installButton.classList.add('hidden');
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./service-worker.js').catch(function (error) {
+            console.error('App offline support could not start:', error);
+          });
+        });
+      }
+    }());
+  </script>
+</body>
+</html>
